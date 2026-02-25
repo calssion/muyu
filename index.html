@@ -1,0 +1,699 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>电子木鱼</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            background: linear-gradient(135deg, #1a1a2e 0%, #16213e 50%, #0f3460 100%);
+            font-family: 'KaiTi', 'STKaiti', serif;
+            color: #f0e6d2;
+        }
+
+        .container {
+            text-align: center;
+            padding: 40px;
+            background: rgba(0, 0, 0, 0.3);
+            border-radius: 20px;
+            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.4);
+            backdrop-filter: blur(10px);
+        }
+
+        #muyu {
+            width: 300px;
+            height: 300px;
+            cursor: pointer;
+            filter: drop-shadow(0 10px 30px rgba(240, 230, 210, 0.2));
+            transform-origin: center;
+        }
+
+        #muyu:hover {
+            filter: drop-shadow(0 15px 40px rgba(240, 230, 210, 0.4));
+        }
+
+        /* 木鱼被敲击时的颤动动画 */
+        @keyframes muyuHit {
+            0%   { transform: scale(1)    rotate(0deg); }
+            15%  { transform: scale(0.92) rotate(-4deg); }
+            40%  { transform: scale(1.08) rotate(3deg); }
+            65%  { transform: scale(0.97) rotate(-1.5deg); }
+            100% { transform: scale(1)    rotate(0deg); }
+        }
+
+        .knocking {
+            animation: muyuHit 0.3s ease-out !important;
+        }
+
+        /* 木棍旋转动画 */
+        @keyframes knock {
+            0%, 100% { transform: rotate(-30deg) translateY(0); }
+            50%       { transform: rotate(10deg)  translateY(-10px); }
+        }
+
+        .knocking #stick {
+            animation: knock 0.3s ease-out;
+        }
+
+        #stick {
+            transform-origin: 240px 180px;
+        }
+
+        /* 木鱼包裹层，用于定位浮动 +1 */
+        .muyu-wrapper {
+            position: relative;
+            display: inline-block;
+            width: 300px;
+            height: 300px;
+        }
+
+        /* 浮动 +1 特效 */
+        @keyframes floatUp {
+            0%   { opacity: 1; transform: translateX(-50%) translateY(0)   scale(1); }
+            70%  { opacity: 1; transform: translateX(-50%) translateY(-60px) scale(1.3); }
+            100% { opacity: 0; transform: translateX(-50%) translateY(-90px) scale(1.1); }
+        }
+
+        .plus-one {
+            position: absolute;
+            left: 50%;
+            top: 30%;
+            font-family: 'KaiTi', 'STKaiti', serif;
+            font-size: 32px;
+            font-weight: bold;
+            color: #ffd700;
+            text-shadow: 0 0 12px rgba(255, 215, 0, 0.9);
+            pointer-events: none;
+            animation: floatUp 0.8s ease-out forwards;
+            white-space: nowrap;
+        }
+
+        .counter {
+            margin-top: 30px;
+            font-size: 32px;
+            font-weight: bold;
+            color: #ffd700;
+            text-shadow: 0 0 10px rgba(255, 215, 0, 0.5);
+            letter-spacing: 2px;
+        }
+
+        .title {
+            font-size: 28px;
+            margin-bottom: 20px;
+            color: #f0e6d2;
+            text-shadow: 0 2px 4px rgba(0, 0, 0, 0.5);
+        }
+
+        #video {
+            display: none;
+        }
+
+        /* ── 和尚头容器 ── */
+        #monkContainer {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            display: none;
+            cursor: pointer;
+            animation: monkAppear 0.25s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+        }
+
+        @keyframes monkAppear {
+            0%   { transform: scale(0.4) rotate(-8deg); opacity: 0; }
+            100% { transform: scale(1)   rotate(0deg);  opacity: 1; }
+        }
+
+        @keyframes monkHit {
+            0%   { transform: scale(1)    rotate(0deg);  filter: brightness(1); }
+            20%  { transform: scale(0.88) rotate(-6deg); filter: brightness(2.5) saturate(3); }
+            55%  { transform: scale(1.1)  rotate(4deg);  filter: brightness(1.3); }
+            100% { transform: scale(1)    rotate(0deg);  filter: brightness(1); }
+        }
+
+        .monk-hitting {
+            animation: monkHit 0.35s ease-out forwards !important;
+        }
+
+        .monk-hitting #stickMonk {
+            animation: knock 0.3s ease-out;
+            transform-origin: 240px 180px;
+        }
+
+        /* 浮动「啊」文字 */
+        .ah-text {
+            position: absolute;
+            left: 50%;
+            top: 25%;
+            font-family: 'KaiTi', 'STKaiti', serif;
+            font-size: 44px;
+            font-weight: bold;
+            color: #ff2222;
+            text-shadow: 0 0 14px rgba(255, 50, 50, 0.95);
+            pointer-events: none;
+            animation: floatUp 0.9s ease-out forwards;
+            white-space: nowrap;
+        }
+
+        /* 功德减少时的红色 -5 */
+        .minus-five {
+            position: absolute;
+            left: 50%;
+            top: 55%;
+            font-family: 'KaiTi', 'STKaiti', serif;
+            font-size: 30px;
+            font-weight: bold;
+            color: #ff4444;
+            text-shadow: 0 0 10px rgba(255, 68, 68, 0.9);
+            pointer-events: none;
+            animation: floatUp 0.8s ease-out forwards;
+            white-space: nowrap;
+        }
+    </style>
+    <!-- MediaPipe Hands CDN -->
+    <script src="https://cdn.jsdelivr.net/npm/@mediapipe/camera_utils/camera_utils.js" crossorigin="anonymous"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@mediapipe/control_utils/control_utils.js" crossorigin="anonymous"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@mediapipe/drawing_utils/drawing_utils.js" crossorigin="anonymous"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@mediapipe/hands/hands.js" crossorigin="anonymous"></script>
+</head>
+<body>
+    <div class="container">
+        <h1 class="title">电子木鱼</h1>
+        <div class="muyu-wrapper">
+        <svg id="muyu" width="300" height="300" viewBox="0 0 300 300" xmlns="http://www.w3.org/2000/svg">
+            <defs>
+                <!-- 木鱼红色渐变 -->
+                <radialGradient id="redGradient" cx="35%" cy="35%">
+                    <stop offset="0%" style="stop-color:#ff4444;stop-opacity:1" />
+                    <stop offset="40%" style="stop-color:#cc0000;stop-opacity:1" />
+                    <stop offset="100%" style="stop-color:#8b0000;stop-opacity:1" />
+                </radialGradient>
+                
+                <!-- 木色渐变 -->
+                <linearGradient id="woodColor" x1="0%" y1="0%" x2="0%" y2="100%">
+                    <stop offset="0%" style="stop-color:#d4a574;stop-opacity:1" />
+                    <stop offset="100%" style="stop-color:#a67c52;stop-opacity:1" />
+                </linearGradient>
+
+                <!-- 木棍渐变 -->
+                <linearGradient id="stickGradient" x1="0%" y1="0%" x2="100%" y2="0%">
+                    <stop offset="0%" style="stop-color:#8b4513;stop-opacity:1" />
+                    <stop offset="50%" style="stop-color:#a0522d;stop-opacity:1" />
+                    <stop offset="100%" style="stop-color:#6b3410;stop-opacity:1" />
+                </linearGradient>
+            </defs>
+            
+            <!-- 木鱼主体 -->
+            <ellipse cx="150" cy="150" rx="100" ry="90" fill="url(#redGradient)" stroke="#660000" stroke-width="3"/>
+            
+            <!-- 鱼鳞纹理区域 -->
+            <path d="M 150 80 Q 130 100, 150 120 Q 170 100, 150 80" fill="url(#woodColor)" stroke="#8b6f47" stroke-width="1.5"/>
+            
+            <!-- 鱼鳞纹理 -->
+            <g opacity="0.8">
+                <!-- 第一排 -->
+                <ellipse cx="150" cy="95" rx="8" ry="6" fill="none" stroke="#8b6f47" stroke-width="1"/>
+                
+                <!-- 第二排 -->
+                <ellipse cx="140" cy="105" rx="8" ry="6" fill="none" stroke="#8b6f47" stroke-width="1"/>
+                <ellipse cx="160" cy="105" rx="8" ry="6" fill="none" stroke="#8b6f47" stroke-width="1"/>
+                
+                <!-- 第三排 -->
+                <ellipse cx="135" cy="115" rx="7" ry="5" fill="none" stroke="#8b6f47" stroke-width="1"/>
+                <ellipse cx="150" cy="115" rx="7" ry="5" fill="none" stroke="#8b6f47" stroke-width="1"/>
+                <ellipse cx="165" cy="115" rx="7" ry="5" fill="none" stroke="#8b6f47" stroke-width="1"/>
+            </g>
+            
+            <!-- 装饰花纹 - 左侧 -->
+            <path d="M 70 130 Q 65 140, 70 150 Q 75 145, 70 140 Q 65 145, 70 150" 
+                  fill="url(#woodColor)" stroke="#8b6f47" stroke-width="1.5" opacity="0.9"/>
+            <path d="M 70 155 Q 80 165, 75 175 Q 70 170, 70 165" 
+                  fill="url(#woodColor)" stroke="#8b6f47" stroke-width="1.5" opacity="0.9"/>
+            
+            <!-- 装饰花纹 - 右侧 -->
+            <path d="M 230 130 Q 235 140, 230 150 Q 225 145, 230 140 Q 235 145, 230 150" 
+                  fill="url(#woodColor)" stroke="#8b6f47" stroke-width="1.5" opacity="0.9"/>
+            <path d="M 230 155 Q 220 165, 225 175 Q 230 170, 230 165" 
+                  fill="url(#woodColor)" stroke="#8b6f47" stroke-width="1.5" opacity="0.9"/>
+            
+            <!-- 底部装饰纹理 -->
+            <path d="M 100 190 Q 125 185, 150 190 Q 175 185, 200 190" 
+                  stroke="#660000" stroke-width="2" fill="none" opacity="0.6"/>
+            <path d="M 110 205 Q 130 200, 150 205 Q 170 200, 190 205" 
+                  stroke="#660000" stroke-width="2" fill="none" opacity="0.6"/>
+            
+            <!-- 高光效果 -->
+            <ellipse cx="120" cy="120" rx="30" ry="25" fill="#ffffff" opacity="0.2"/>
+            
+            <!-- 阴影 -->
+            <ellipse cx="150" cy="245" rx="90" ry="12" fill="#000000" opacity="0.3"/>
+            
+            <!-- 木棍 -->
+            <g id="stick">
+                <!-- 木棍手柄 -->
+                <rect x="210" y="170" width="8" height="80" rx="4" fill="url(#stickGradient)" stroke="#5c2e0a" stroke-width="1"/>
+                
+                <!-- 木棍头部 -->
+                <ellipse cx="214" cy="165" rx="12" ry="12" fill="#a0522d" stroke="#5c2e0a" stroke-width="1.5"/>
+                <ellipse cx="214" cy="165" rx="10" ry="10" fill="url(#stickGradient)"/>
+                
+                <!-- 木棍高光 -->
+                <ellipse cx="212" cy="163" rx="4" ry="4" fill="#ffffff" opacity="0.4"/>
+            </g>
+        </svg>
+        <!-- 和尚头（10% 概率出现，持续 2s） -->
+        <div id="monkContainer">
+            <svg id="monkHead" width="300" height="300" viewBox="0 0 300 300" xmlns="http://www.w3.org/2000/svg">
+                <defs>
+                    <radialGradient id="skinGrad" cx="38%" cy="32%">
+                        <stop offset="0%"   style="stop-color:#f5c9a0;stop-opacity:1" />
+                        <stop offset="60%"  style="stop-color:#d9956a;stop-opacity:1" />
+                        <stop offset="100%" style="stop-color:#b06a3a;stop-opacity:1" />
+                    </radialGradient>
+                    <radialGradient id="robeGrad" cx="50%" cy="30%">
+                        <stop offset="0%"   style="stop-color:#e8a020;stop-opacity:1" />
+                        <stop offset="100%" style="stop-color:#a06010;stop-opacity:1" />
+                    </radialGradient>
+                    <linearGradient id="stickGradM" x1="0%" y1="0%" x2="100%" y2="0%">
+                        <stop offset="0%"   style="stop-color:#8b4513;stop-opacity:1" />
+                        <stop offset="50%"  style="stop-color:#a0522d;stop-opacity:1" />
+                        <stop offset="100%" style="stop-color:#6b3410;stop-opacity:1" />
+                    </linearGradient>
+                </defs>
+
+                <!-- 阴影 -->
+                <ellipse cx="150" cy="258" rx="72" ry="10" fill="#000" opacity="0.25"/>
+
+                <!-- 袈裟领口 -->
+                <path d="M 80 235 Q 60 265 45 290 L 255 290 Q 240 265 220 235 Q 190 252 150 252 Q 110 252 80 235 Z"
+                      fill="url(#robeGrad)" stroke="#a06010" stroke-width="2"/>
+                <!-- 袈裟折线 -->
+                <path d="M 150 252 L 150 290" stroke="#c07818" stroke-width="2" opacity="0.6"/>
+                <path d="M 110 248 Q 130 270 150 290" stroke="#c07818" stroke-width="1.5" fill="none" opacity="0.5"/>
+                <path d="M 190 248 Q 170 270 150 290" stroke="#c07818" stroke-width="1.5" fill="none" opacity="0.5"/>
+
+                <!-- 脖子 -->
+                <rect x="132" y="218" width="36" height="26" rx="6" fill="#d4956a"/>
+
+                <!-- 头部主体 -->
+                <ellipse cx="150" cy="148" rx="88" ry="97" fill="url(#skinGrad)" stroke="#b06a3a" stroke-width="2"/>
+
+                <!-- 耳朵（左） -->
+                <ellipse cx="64" cy="162" rx="14" ry="19" fill="#d4956a" stroke="#b06a3a" stroke-width="1.5"/>
+                <ellipse cx="64" cy="162" rx="7"  ry="11" fill="#b87850" opacity="0.55"/>
+                <!-- 耳朵（右） -->
+                <ellipse cx="236" cy="162" rx="14" ry="19" fill="#d4956a" stroke="#b06a3a" stroke-width="1.5"/>
+                <ellipse cx="236" cy="162" rx="7"  ry="11" fill="#b87850" opacity="0.55"/>
+
+                <!-- 眉毛 -->
+                <path d="M 112 124 Q 127 115 142 121" stroke="#5a3010" stroke-width="3.5" fill="none" stroke-linecap="round"/>
+                <path d="M 158 121 Q 173 115 188 124" stroke="#5a3010" stroke-width="3.5" fill="none" stroke-linecap="round"/>
+
+                <!-- 眼睛（左） -->
+                <ellipse cx="127" cy="143" rx="13" ry="10" fill="white"/>
+                <ellipse cx="127" cy="144" rx="8"  ry="8"  fill="#3a2010"/>
+                <ellipse cx="127" cy="144" rx="5"  ry="5"  fill="#110808"/>
+                <ellipse cx="125" cy="142" rx="2"  ry="2"  fill="white"/>
+                <!-- 眼睛（右） -->
+                <ellipse cx="173" cy="143" rx="13" ry="10" fill="white"/>
+                <ellipse cx="173" cy="144" rx="8"  ry="8"  fill="#3a2010"/>
+                <ellipse cx="173" cy="144" rx="5"  ry="5"  fill="#110808"/>
+                <ellipse cx="171" cy="142" rx="2"  ry="2"  fill="white"/>
+
+                <!-- 鼻子 -->
+                <ellipse cx="150" cy="168" rx="10" ry="8" fill="#bf7850" opacity="0.55"/>
+                <ellipse cx="144" cy="170" rx="4.5" ry="3.5" fill="#9a5a30" opacity="0.5"/>
+                <ellipse cx="156" cy="170" rx="4.5" ry="3.5" fill="#9a5a30" opacity="0.5"/>
+
+                <!-- 嘴巴（微笑） -->
+                <path d="M 132 190 Q 150 203 168 190" stroke="#7a3a10" stroke-width="3" fill="none" stroke-linecap="round"/>
+
+                <!-- 戒疤（3 点） -->
+                <circle cx="137" cy="104" r="5" fill="#6b2e0a" opacity="0.85"/>
+                <circle cx="150" cy="98"  r="5" fill="#6b2e0a" opacity="0.85"/>
+                <circle cx="163" cy="104" r="5" fill="#6b2e0a" opacity="0.85"/>
+
+                <!-- 头部高光 -->
+                <ellipse cx="118" cy="112" rx="28" ry="22" fill="white" opacity="0.14"/>
+
+                <!-- 木棍（敲和尚时保留） -->
+                <g id="stickMonk">
+                    <rect x="210" y="170" width="8" height="80" rx="4" fill="url(#stickGradM)" stroke="#5c2e0a" stroke-width="1"/>
+                    <ellipse cx="214" cy="165" rx="12" ry="12" fill="#a0522d" stroke="#5c2e0a" stroke-width="1.5"/>
+                    <ellipse cx="214" cy="165" rx="10" ry="10" fill="url(#stickGradM)"/>
+                    <ellipse cx="212" cy="163" rx="4" ry="4" fill="#ffffff" opacity="0.4"/>
+                </g>
+            </svg>
+        </div>
+        </div>
+        <div class="counter">功德 +0</div>
+    </div>
+    
+    <!-- 隐藏的视频标签用于摄像头 -->
+    <video id="video" width="640" height="480"></video>
+
+    <script>
+        // 初始化变量
+        const videoElement = document.getElementById('video');
+        const muyuImage = document.getElementById('muyu');
+        const monkContainer = document.getElementById('monkContainer');
+        const counterElement = document.querySelector('.counter');
+        let count = 0;
+        let lastKnockTime = 0; // 防抖时间戳
+        let isMonkVisible = false;
+        let monkHideTimer = null;
+
+        // ─── 音效：用 Web Audio API 合成木鱼敲击声 ───
+        const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+
+        function playKnockSound() {
+            const now = audioCtx.currentTime;
+
+            // 主体：低频滴嗒
+            const osc = audioCtx.createOscillator();
+            const gain = audioCtx.createGain();
+            const filter = audioCtx.createBiquadFilter();
+
+            filter.type = 'bandpass';
+            filter.frequency.value = 420;
+            filter.Q.value = 3;
+
+            osc.type = 'sine';
+            osc.frequency.setValueAtTime(520, now);
+            osc.frequency.exponentialRampToValueAtTime(200, now + 0.12);
+
+            gain.gain.setValueAtTime(1.2, now);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + 0.18);
+
+            osc.connect(filter);
+            filter.connect(gain);
+            gain.connect(audioCtx.destination);
+
+            osc.start(now);
+            osc.stop(now + 0.2);
+
+            // 泛音层：增加木质感
+            const osc2 = audioCtx.createOscillator();
+            const gain2 = audioCtx.createGain();
+            osc2.type = 'triangle';
+            osc2.frequency.setValueAtTime(900, now);
+            osc2.frequency.exponentialRampToValueAtTime(400, now + 0.08);
+            gain2.gain.setValueAtTime(0.5, now);
+            gain2.gain.exponentialRampToValueAtTime(0.001, now + 0.1);
+            osc2.connect(gain2);
+            gain2.connect(audioCtx.destination);
+            osc2.start(now);
+            osc2.stop(now + 0.12);
+        }
+
+        // ─── 浮动文字特效 ───
+        function showPlusOne() {
+            const wrapper = muyuImage.parentElement;
+            const el = document.createElement('span');
+            el.className = 'plus-one';
+            el.textContent = '+1';
+            wrapper.appendChild(el);
+            el.addEventListener('animationend', () => el.remove());
+        }
+
+        function showAhText() {
+            const wrapper = muyuImage.parentElement;
+            const ah = document.createElement('span');
+            ah.className = 'ah-text';
+            ah.textContent = '啊';
+            wrapper.appendChild(ah);
+            ah.addEventListener('animationend', () => ah.remove());
+
+            const minus = document.createElement('span');
+            minus.className = 'minus-five';
+            minus.textContent = '-5';
+            wrapper.appendChild(minus);
+            minus.addEventListener('animationend', () => minus.remove());
+        }
+
+        // ─── 和尚头音效：模拟「啊」惨叫 ───
+        function playMonkSound() {
+            const now = audioCtx.currentTime;
+            const dur = 0.7; // 总时长
+
+            // ── 声门源：锯齿波（声带振动）+ 颤音 ──
+            const src = audioCtx.createOscillator();
+            src.type = 'sawtooth';
+            // 受惊/痛苦：音调先升后降，模拟"啊—"的惊叫感
+            src.frequency.setValueAtTime(160, now);
+            src.frequency.linearRampToValueAtTime(210, now + 0.06);
+            src.frequency.exponentialRampToValueAtTime(130, now + dur);
+
+            // 颤音（LFO）
+            const lfo = audioCtx.createOscillator();
+            const lfoGain = audioCtx.createGain();
+            lfo.frequency.value = 5.5;
+            lfoGain.gain.setValueAtTime(0, now);
+            lfoGain.gain.linearRampToValueAtTime(8, now + 0.15); // 颤音渐入
+            lfo.connect(lfoGain);
+            lfoGain.connect(src.frequency);
+
+            // ── 共振峰滤波器：模拟元音"啊"的声道共鸣 ──
+            // F1 ~800 Hz  （最主要，开口度大）
+            const f1 = audioCtx.createBiquadFilter();
+            f1.type = 'bandpass';
+            f1.frequency.value = 800;
+            f1.Q.value = 8;
+
+            // F2 ~1200 Hz
+            const f2 = audioCtx.createBiquadFilter();
+            f2.type = 'bandpass';
+            f2.frequency.value = 1200;
+            f2.Q.value = 10;
+
+            // F3 ~2600 Hz（增加明亮感）
+            const f3 = audioCtx.createBiquadFilter();
+            f3.type = 'bandpass';
+            f3.frequency.value = 2600;
+            f3.Q.value = 14;
+
+            // 各共振峰增益
+            const g1 = audioCtx.createGain(); g1.gain.value = 1.4;
+            const g2 = audioCtx.createGain(); g2.gain.value = 0.7;
+            const g3 = audioCtx.createGain(); g3.gain.value = 0.25;
+
+            src.connect(f1); f1.connect(g1);
+            src.connect(f2); f2.connect(g2);
+            src.connect(f3); f3.connect(g3);
+
+            // ── 气声噪音（增加真实感）──
+            const bufLen = audioCtx.sampleRate * dur;
+            const noiseBuffer = audioCtx.createBuffer(1, bufLen, audioCtx.sampleRate);
+            const data = noiseBuffer.getChannelData(0);
+            for (let i = 0; i < bufLen; i++) data[i] = Math.random() * 2 - 1;
+            const noise = audioCtx.createBufferSource();
+            noise.buffer = noiseBuffer;
+            const noiseFilter = audioCtx.createBiquadFilter();
+            noiseFilter.type = 'bandpass';
+            noiseFilter.frequency.value = 3500;
+            noiseFilter.Q.value = 0.8;
+            const noiseGain = audioCtx.createGain();
+            noiseGain.gain.value = 0.04;
+            noise.connect(noiseFilter);
+            noiseFilter.connect(noiseGain);
+
+            // ── 总包络 ──
+            const master = audioCtx.createGain();
+            master.gain.setValueAtTime(0, now);
+            master.gain.linearRampToValueAtTime(1.0, now + 0.04);   // 快速起音
+            master.gain.setValueAtTime(1.0, now + 0.18);
+            master.gain.exponentialRampToValueAtTime(0.001, now + dur); // 渐弱
+
+            g1.connect(master);
+            g2.connect(master);
+            g3.connect(master);
+            noiseGain.connect(master);
+            master.connect(audioCtx.destination);
+
+            lfo.start(now);   lfo.stop(now + dur);
+            src.start(now);   src.stop(now + dur);
+            noise.start(now); noise.stop(now + dur);
+        }
+
+        // ─── 显示 / 隐藏 和尚头 ───
+        function showMonk() {
+            isMonkVisible = true;
+            muyuImage.style.display = 'none';
+            monkContainer.style.display = 'block';
+            // 重置动画
+            monkContainer.classList.remove('monk-hitting');
+            void monkContainer.offsetWidth;
+
+            if (monkHideTimer) clearTimeout(monkHideTimer);
+            monkHideTimer = setTimeout(hideMonk, 2000);
+        }
+
+        function hideMonk() {
+            isMonkVisible = false;
+            monkContainer.style.display = 'none';
+            muyuImage.style.display = '';
+            monkHideTimer = null;
+        }
+
+        // ─── 敲到和尚头 ───
+        function hitMonk() {
+            const now = Date.now();
+            if (now - lastKnockTime < 200) return;
+            lastKnockTime = now;
+
+            // 播放「啊」声
+            playMonkSound();
+
+            // 和尚抖动
+            monkContainer.classList.remove('monk-hitting');
+            void monkContainer.offsetWidth;
+            monkContainer.classList.add('monk-hitting');
+            setTimeout(() => monkContainer.classList.remove('monk-hitting'), 360);
+
+            // 功德 -5
+            count -= 5;
+            counterElement.textContent = `功德 ${count >= 0 ? '+' : ''}${count}`;
+
+            // 浮动「啊」+ "-5"
+            showAhText();
+
+            // 敲完立即隐藏和尚
+            if (monkHideTimer) clearTimeout(monkHideTimer);
+            setTimeout(hideMonk, 600);
+        }
+
+        // ─── 统一敲击逻辑 ───
+        function triggerKnock() {
+            // 如果当前是和尚头，走扣分逻辑
+            if (isMonkVisible) {
+                hitMonk();
+                return;
+            }
+
+            const now = Date.now();
+            if (now - lastKnockTime < 200) return; // 200ms 防抖
+            lastKnockTime = now;
+
+            // 1. 播放音效
+            playKnockSound();
+
+            // 2. 木鱼颤动动画
+            muyuImage.classList.add('knocking');
+            setTimeout(() => muyuImage.classList.remove('knocking'), 320);
+
+            // 3. 计数器 +1
+            count++;
+            counterElement.textContent = `功德 ${count >= 0 ? '+' : ''}${count}`;
+
+            // 4. 浮动 +1 文字特效
+            showPlusOne();
+
+            // 5. 10% 概率触发和尚头
+            if (Math.random() < 0.1) {
+                showMonk();
+            }
+        }
+
+        // 初始化 MediaPipe Hands
+        const hands = new Hands({
+            locateFile: (file) => {
+                return `https://cdn.jsdelivr.net/npm/@mediapipe/hands/${file}`;
+            }
+        });
+
+        // 配置 Hands 模型
+        hands.setOptions({
+            maxNumHands: 2,              // 最多检测2只手
+            modelComplexity: 1,          // 模型复杂度 (0-2)
+            minDetectionConfidence: 0.5, // 最小检测置信度
+            minTrackingConfidence: 0.5   // 最小跟踪置信度
+        });
+
+        // 处理检测结果，检测捏合手势
+        hands.onResults((results) => {
+            if (!results.multiHandLandmarks) return;
+
+            for (const landmarks of results.multiHandLandmarks) {
+                // 大拇指指尖 (4) 与食指指尖 (8)
+                const thumb = landmarks[4];
+                const index = landmarks[8];
+
+                // 计算归一化坐标下的欧几里得距离
+                const dx = thumb.x - index.x;
+                const dy = thumb.y - index.y;
+                const distance = Math.sqrt(dx * dx + dy * dy);
+
+                console.log(`捏合距离: ${distance.toFixed(4)}`);
+
+                // 距离小于 0.05 视为捏合敲击
+                if (distance < 0.05) {
+                    triggerKnock();
+                }
+            }
+        });
+
+        // 使用 getUserMedia 初始化摄像头
+        async function initCamera() {
+            try {
+                console.log('正在请求摄像头权限...');
+                
+                const stream = await navigator.mediaDevices.getUserMedia({
+                    video: {
+                        width: { ideal: 640 },
+                        height: { ideal: 480 },
+                        facingMode: 'user'
+                    }
+                });
+                
+                videoElement.srcObject = stream;
+                
+                videoElement.onloadedmetadata = () => {
+                    videoElement.play();
+                    console.log('摄像头已启动');
+                    processVideo();
+                };
+                
+            } catch (error) {
+                console.error('摄像头初始化失败:', error);
+                
+                if (error.name === 'NotAllowedError') {
+                    alert('摄像头权限被拒绝，请在浏览器设置中允许访问摄像头');
+                } else if (error.name === 'NotFoundError') {
+                    alert('未找到摄像头设备');
+                } else if (error.name === 'NotReadableError') {
+                    alert('摄像头被其他应用占用，请关闭其他使用摄像头的程序后刷新页面');
+                } else {
+                    alert('无法访问摄像头: ' + error.message);
+                }
+            }
+        }
+
+        // 处理视频帧
+        async function processVideo() {
+            if (videoElement.readyState === videoElement.HAVE_ENOUGH_DATA) {
+                await hands.send({image: videoElement});
+            }
+            requestAnimationFrame(processVideo);
+        }
+
+        // 启动摄像头
+        initCamera();
+
+        // 点击木鱼也可触发敲击
+        muyuImage.addEventListener('click', triggerKnock);
+        // 点击和尚头触发扣分
+        monkContainer.addEventListener('click', hitMonk);
+    </script>
+</body>
+</html>
